@@ -72,6 +72,7 @@
     type OpenAipTheme,
   } from '#lib/map/openaip.ts';
   import { registerPmtilesProtocol } from '#lib/map/pmtiles.ts';
+  import { bindPortraitLimits } from '#lib/map/portrait-limits.ts';
   import {
     bindRuntimeMapImages,
     bindStyleLayerVisibility,
@@ -389,6 +390,10 @@
       }
       cameraController?.normalizeOrientation(mapRotationEnabled);
     });
+  });
+
+  $effect(() => {
+    if (map && projection.type === 'mercator') return bindPortraitLimits(map);
   });
 
   // Drive edge padding + camera focus from details-pane state.
