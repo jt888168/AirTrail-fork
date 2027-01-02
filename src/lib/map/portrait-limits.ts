@@ -6,7 +6,6 @@ import {
 
 export type PortraitView = {
   width: number;
-  height: number;
   /** Height that the map's padding leaves. */
   usableHeight: number;
   maxZoom: number;
@@ -14,6 +13,12 @@ export type PortraitView = {
 
 /** Pixels the whole world takes at zoom 0. */
 const WORLD_SIZE = 512;
+
+/**
+ * How close the center gets to the top or bottom of the world, as a share of
+ * its height. The colors past the poles come from the map next to the center.
+ */
+const EDGE = 0.01;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
@@ -23,7 +28,7 @@ const clamp = (value: number, min: number, max: number) =>
  * world fits across the screen rather than once it is as high as the screen.
  */
 export const constrainPortraitView = (
-  { width, height, usableHeight, maxZoom }: PortraitView,
+  { width, usableHeight, maxZoom }: PortraitView,
   center: LngLat,
   requestedZoom: number,
 ) => {
@@ -34,18 +39,8 @@ export const constrainPortraitView = (
     maxZoom,
   );
 
-  // Keep the poles out of view, or a world shorter than the map inside it. The
-  // full height counts too, so that opening the details pane never moves the center.
-  const worldSize = WORLD_SIZE * 2 ** zoom;
-  const range = Math.min(
-    0.5,
-    Math.max(
-      Math.abs(0.5 - usableHeight / 2 / worldSize),
-      Math.abs(0.5 - height / 2 / worldSize),
-    ),
-  );
   const { x, y } = MercatorCoordinate.fromLngLat(center);
-  const constrainedY = clamp(y, 0.5 - range, 0.5 + range);
+  const constrainedY = clamp(y, EDGE, 1 - EDGE);
   if (constrainedY === y) return { center, zoom };
   const { lat } = new MercatorCoordinate(x, constrainedY).toLngLat();
   return { center: new LngLat(center.lng, lat), zoom };
@@ -59,6 +54,7 @@ export const constrainPortraitView = (
 export const bindPortraitLimits = (map: MapLibreMap) => {
   const resetLimits = () => {
     map.setTransformConstrain(null);
+    // What svelte-maplibre starts with; null would be -2.
     map.setMinZoom(0);
   };
   const update = () => {
@@ -69,7 +65,7 @@ export const bindPortraitLimits = (map: MapLibreMap) => {
       const usableHeight = height - top - bottom;
       const maxZoom = map.getMaxZoom();
       return constrainPortraitView(
-        { width, height, usableHeight, maxZoom },
+        { width, usableHeight, maxZoom },
         center,
         zoom,
       );

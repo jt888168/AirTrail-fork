@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { bindPortraitLimits, constrainPortraitView } from './portrait-limits';
 
-const phone = { width: 390, height: 844, usableHeight: 678, maxZoom: 22 };
+const phone = { width: 390, usableHeight: 678, maxZoom: 22 };
 
 const worldSize = (zoom: number) => 512 * 2 ** zoom;
 const mercatorY = (center: LngLat) => MercatorCoordinate.fromLngLat(center).y;
@@ -19,7 +19,7 @@ describe('constrainPortraitView', () => {
   });
 
   it("keeps MapLibre's limit where it already fits the world", () => {
-    const tablet = { ...phone, width: 1000, height: 1050, usableHeight: 884 };
+    const tablet = { ...phone, width: 1000, usableHeight: 884 };
     const { zoom } = constrainPortraitView(tablet, new LngLat(0, 0), -2);
     expect(worldSize(zoom)).toBeCloseTo(884);
 
@@ -32,21 +32,21 @@ describe('constrainPortraitView', () => {
     expect(constrainPortraitView(view, new LngLat(0, 0), 9).zoom).toBe(5);
   });
 
-  it('keeps the poles out of view when zoomed in', () => {
-    const { center } = constrainPortraitView(phone, new LngLat(200, 80), 1);
-    expect(center.lng).toBe(200);
-    expect(mercatorY(center) * 1024).toBeCloseTo(339);
+  it('keeps some map next to the center at every zoom', () => {
+    for (const zoom of [-2, 0, 1, 3]) {
+      const north = constrainPortraitView(phone, new LngLat(200, 89), zoom);
+      expect(north.center.lng).toBe(200);
+      expect(mercatorY(north.center)).toBeCloseTo(0.01);
+      const south = constrainPortraitView(phone, new LngLat(200, -89), zoom);
+      expect(mercatorY(south.center)).toBeCloseTo(0.99);
+    }
   });
 
-  it('keeps a world shorter than the map inside it', () => {
-    const view = { ...phone, height: 600, usableHeight: 600 };
-    const { center } = constrainPortraitView(view, new LngLat(10, 85), -2);
-    expect(mercatorY(center) * 390).toBeCloseTo(90);
-  });
-
-  it('keeps the center on the world', () => {
-    const { center } = constrainPortraitView(phone, new LngLat(10, 89), -2);
-    expect(mercatorY(center)).toBeCloseTo(0);
+  it('stays in place when zooming in from the whole world', () => {
+    for (const zoom of [-2, 0, 0.5, 1, 3]) {
+      const { center } = constrainPortraitView(phone, new LngLat(9, 46), zoom);
+      expect(center.lat).toBe(46);
+    }
   });
 
   it('leaves other views alone', () => {
